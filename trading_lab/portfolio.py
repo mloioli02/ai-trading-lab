@@ -11,6 +11,7 @@ from .history import Observation, parse_time
 
 NAMES = ("baseline", "memory", "conservative")
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS portfolios (name TEXT PRIMARY KEY, state TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS runtime (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS launches (
@@ -20,6 +21,7 @@ CREATE INDEX IF NOT EXISTS by_launch ON launches(born);
 CREATE TABLE IF NOT EXISTS ticks (
  mint TEXT, stamp REAL, trade_time REAL, price TEXT, depth TEXT, features TEXT, streak INTEGER,
  PRIMARY KEY(mint,trade_time));
+CREATE INDEX IF NOT EXISTS tick_coverage ON ticks(mint,depth);
 CREATE TABLE IF NOT EXISTS journal (
  id INTEGER PRIMARY KEY, name TEXT, mint TEXT, stamp REAL, kind TEXT, reason TEXT,
  price TEXT, quantity TEXT, fee TEXT, pnl TEXT, facts TEXT, signal REAL,
@@ -336,5 +338,6 @@ def observe(db, bar: Observation, rules: Rules):
                         AND stamp BETWEEN ? AND ? AND {column} IS NULL""",
                        (str(bar.close), bar.mint, now - delay - 120, min(now - delay, trade - delay)))
         put(db, "last_observation", now)
+        put(db, "last_trade_seen", max(trade, get(db, "last_trade_seen", 0)))
         put(db, "rules", asdict(rules))
     return True

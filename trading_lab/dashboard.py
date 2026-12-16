@@ -1,6 +1,9 @@
 """Read-only loopback dashboard. Never expose a filesystem or provider proxy."""
 
+import gzip
 import json
+import os
+import re
 import sqlite3
 import time
 from contextlib import closing
@@ -8,25 +11,30 @@ from decimal import Decimal as D
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .access import Access
+from .reporting import daily_rows, refresh_stats, stored_rules, system_health, valuation
 from .portfolio import NAMES, equity, get, portfolios
 
 
 def report(db, now):
     data = {"accounts": [], "positions": [], "orders": []}
     states = portfolios(db)
+    rules = stored_rules(db)
+    data["daily"] = daily_rows(db)
     for name in NAMES:
         state = states[name]
         value = equity(state)
+        totals, positions = valuation(db, state, now, rules)
         unrealized = sum(D(p["qty"]) * D(p["mark"]) - D(p["basis"]) for p in state["positions"].values())
         data["accounts"].append({
-            "name": name, "cash": state["cash"], "equity": str(value),
+            **totals, "name": name, "cash": state["cash"], "equity": str(value),
             "realized": state["realized"], "unrealized": str(unrealized),
             "drawdown": state["max_dd"], "halted": state["halted"],
             "closed": state["closed"], "wins": state["wins"]})
         for mint, p in state["positions"].items():
-            data["positions"].append({"name": name, "mint": mint, **p,
+            data["positions"].append({"name": name, "mint": mint, **p, **positions[mint],
                 "unrealized": str(D(p["qty"]) * D(p["mark"]) - D(p["basis"])),
-                "stale": now - p.get("trade_time", p["updated"]) > 120})
+                "stale": positions[mint]["exit_status"] == "stale"})
         for mint, order in state["pending"].items():
             data["orders"].append({"name": name, "mint": mint, **order})
     data["curve"] = [dict(row) for row in db.execute(
@@ -41,22 +49,45 @@ def report(db, now):
     data["health"] = {k: get(db, k) for k in (
         "seen", "watching", "last_observation", "heartbeat", "started", "last_cycle",
         "backlog", "discovery", "pump_blocked", "dex_blocked", "running", "attempts", "rules")}
-    data["health"].update(dict(db.execute("""SELECT count(*) AS quotes,
-        count(DISTINCT mint) AS sampled, count(depth) AS liquid FROM ticks""").fetchone()))
-    data["health"]["stale"] = now - get(db, "last_observation", 0) > 120
+    data["health"].update(get(db, "coverage") or refresh_stats(db))
+    data["health"].update(system_health(db, now))
     data["health"]["now"] = now
     return data
 
 
 def server(path, port):
+    verifier = os.getenv("LAB_PASSWORD_FILE")
+    domain = os.getenv("LAB_DASHBOARD_HOST", "").rstrip(".").lower()
+    if (domain or os.getenv("LAB_CLOUD")) and not verifier:
+        raise ValueError("Cloud access requires a dashboard password file")
+    if domain and not re.fullmatch(r"[a-z0-9-]+(?:[.][a-z0-9-]+)+[.]ts[.]net", domain):
+        raise ValueError("Expected the private Tailscale DNS name")
+    access = Access(Path(verifier)) if verifier else None
+    hosts = {"127.0.0.1", "localhost"}
+    if domain:
+        hosts.add(domain)
     page = Path(__file__).with_name("dashboard.html").read_bytes()
     uri = path.resolve().as_uri() + "?mode=ro"
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10
+
         def do_GET(self):
-            if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+            if self.headers.get("Host", "").lower().split(":")[0] not in hosts:
                 self.send_error(403)
                 return
+            if access:
+                code = access.check(self.headers.get("Authorization"))
+                if code != 200:
+                    self.send_response(code)
+                    if code == 401:
+                        self.send_header("WWW-Authenticate", 'Basic realm="AI Trading Lab"')
+                    else:
+                        self.send_header("Retry-After", "60")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
             if self.path == "/":
                 body, mime = page, "text/html"
             elif self.path == "/api/status":
@@ -69,6 +100,12 @@ def server(path, port):
                 self.send_error(404)
                 return
             self.send_response(200)
+            self.send_header("Vary", "Accept-Encoding")
+            if "gzip" in [v.strip() for v in self.headers.get("Accept-Encoding", "").split(",")]:
+                body = gzip.compress(body, compresslevel=3)
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; "

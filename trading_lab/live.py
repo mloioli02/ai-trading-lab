@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 import time
 from contextlib import closing
@@ -14,9 +15,11 @@ from threading import Thread
 from urllib.error import HTTPError
 
 from .__main__ import decimal_arg
+from .feeds import Batch, GECKO, supplement
 from .history import enrich, parse_time
 from .portfolio import (Rules, connect, dump, expire_entries, get, observe, portfolios, put,
                         unavailable_exit)
+from .reporting import record_cycle, refresh_stats, snapshot as portfolio_snapshot
 from .pump import DEX, PUMP, launches, read_json, snapshot
 
 FEED_ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError)
@@ -42,6 +45,10 @@ def retry_delay(error, now, failures):
     return delay
 
 
+class Backoff(ValueError):
+    pass
+
+
 class Reader:
     """Pace HTTPS requests across restarts and isolate outages by provider."""
 
@@ -49,14 +56,15 @@ class Reader:
         self.db = db
 
     def fetch(self, url):
-        host = "pump" if url.startswith(PUMP + "/") else "dex"
+        host = "pump" if url.startswith(PUMP + "/") else "gecko" if url.startswith(GECKO) else "dex"
+        interval = 7 if host == "gecko" else 2
         now = time.time()
         wait = get(self.db, host + "_blocked", 0) - now
         if wait > 0:
-            raise ValueError(f"{host} backoff active for {int(wait)+1}s")
-        time.sleep(max(0, min(2, get(self.db, host + "_next", 0) - now)))
+            raise Backoff(f"{host} backoff active for {int(wait)+1}s")
+        time.sleep(max(0, min(interval, get(self.db, host + "_next", 0) - now)))
         with self.db:
-            put(self.db, host + "_next", time.time() + 2)
+            put(self.db, host + "_next", time.time() + interval)
         try:
             result = read_json(url)
         except (OSError, HTTPException) as error:
@@ -133,19 +141,44 @@ def watchlist(db, now, limit):
     return selected
 
 
-def sample(db, fetch, mint, screen, rules):
+def sample(db, fetch, mint, screen, rules, batch=None):
     row = db.execute("SELECT record FROM launches WHERE mint=?", (mint,)).fetchone()
     launch = json.loads(row[0])
-    quote = fetch(f"{PUMP}/now/{mint}.json")
+    alternate = False
+    try:
+        quote = fetch(f"{PUMP}/now/{mint}.json")
+    except (OSError, HTTPException, Backoff) as exc:
+        if not batch or mint not in batch.pairs or batch.remaining <= 0:
+            raise
+        incident(db, "pump", exc)
+        quote = batch.alternate(mint)
+        alternate = True
+    if (not alternate and batch and mint in batch.pairs and batch.remaining > 0
+            and quote.get("mint") == mint and quote.get("price_source") == "live"
+            and quote.get("price_usd") and quote.get("last_trade")
+            and (datetime.now(UTC) - parse_time(quote["last_trade"])).total_seconds() > 120):
+        quote = batch.alternate(mint)
+        alternate = True
+    pair = batch.pairs.get(mint) if batch else None
     pairs = []
-    if quote.get("price_usd"):
+    if pair and (datetime.now(UTC) - batch.scanned).total_seconds() <= 60:
+        pairs = [pair]
+    elif quote.get("price_usd"):
         try:
             pairs = fetch(f"{DEX}/{mint}")
         except FEED_ERRORS as exc:
             incident(db, "dex", exc)
     received = datetime.now(UTC)
     data = snapshot(launch, quote, pairs, screen, received)
+    if alternate:
+        data["source"] = "geckoterminal"
+    if data.get("liquidity_usd") is not None:
+        data["depth_source"] = "dexscreener"
+    elif batch and (received - batch.scanned).total_seconds() <= 60:
+        supplement(data, pair, batch.pools.get(mint))
     bar = enrich(data, received, D(data["close"]))
+    if "depth_source" in data:
+        bar.features["depth_source"] = data["depth_source"]
     if not observe(db, bar, rules):
         raise ValueError("repeated or older last trade")
 
@@ -155,6 +188,7 @@ def cycle(db, fetch, rules, limit):
     with db:
         put(db, "started", started)
         put(db, "rules", vars(rules))
+    opening = portfolio_snapshot(db, started)
     expire_entries(db, started)
     try:
         discover(db, fetch)
@@ -167,11 +201,12 @@ def cycle(db, fetch, rules, limit):
             screen = fetch(f"{PUMP}/screener.json")
         except FEED_ERRORS as exc:
             incident(db, "screener", exc)
+    batch = Batch(fetch, selected, lambda source, exc: incident(db, source, exc))
     accepted = 0
     for mint in selected:
         error = None
         try:
-            sample(db, fetch, mint, screen, rules)
+            sample(db, fetch, mint, screen, rules, batch)
             accepted += 1
         except FEED_ERRORS as exc:
             error = str(exc)[:240]
@@ -184,6 +219,8 @@ def cycle(db, fetch, rules, limit):
     summary = {"accepted": accepted, "attempts": len(selected), "errors": errors,
                "completed": time.time(), "seen": get(db, "seen", 0)}
     with db:
+        record_cycle(db, started, opening, summary)
+        put(db, "coverage", refresh_stats(db))
         put(db, "last_cycle", summary)
         put(db, "heartbeat", time.time())
         put(db, "attempts", get(db, "attempts", 0) + len(selected))
@@ -200,6 +237,8 @@ def run(path, rules, interval, limit, cycles, port):
         print(f"Paper trading only · http://127.0.0.1:{http.server_port} · {path}", flush=True)
         reader = Reader(db)
         with db:
+            put(db, "protected", bool(os.getenv("LAB_PASSWORD_FILE")))
+            put(db, "last_restart", time.time())
             put(db, "interval", interval)
             put(db, "running", True)
         try:
@@ -210,6 +249,9 @@ def run(path, rules, interval, limit, cycles, port):
                     cycle(db, reader.fetch, rules, limit)
                 except FEED_ERRORS as exc:
                     incident(db, "cycle", exc)
+                if os.getenv("LAB_CLOUD"):
+                    from .cloud import maintain
+                    maintain(db)
                 count += 1
                 if not cycles or count < cycles:
                     time.sleep(max(1, interval - (time.monotonic() - start)))

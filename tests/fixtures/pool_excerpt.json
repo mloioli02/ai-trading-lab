@@ -1,0 +1,95 @@
+{
+  "pair": {
+    "chainId": "solana",
+    "dexId": "pumpfun",
+    "pairAddress": "5c2951Qb9XsnR7vD76mKFzdHcpP1cfNFmh3rCxAgTgv1",
+    "priceUsd": "0.000003953",
+    "baseToken": {
+      "address": "F9SKdWLm8z8o21ZsvKRrc7mTLEeDqVNab4C9VVpXpump"
+    },
+    "quoteToken": {
+      "address": "So11111111111111111111111111111111111111112"
+    }
+  },
+  "launch": {
+    "mint": "F9SKdWLm8z8o21ZsvKRrc7mTLEeDqVNab4C9VVpXpump",
+    "launched_at": "2026-12-16T20:43:02+00:00",
+    "launch_as_of": "2026-12-16T20:49:49+00:00"
+  },
+  "pool": {
+    "id": "solana_5c2951Qb9XsnR7vD76mKFzdHcpP1cfNFmh3rCxAgTgv1",
+    "relationships": {
+      "base_token": {
+        "data": {
+          "id": "solana_F9SKdWLm8z8o21ZsvKRrc7mTLEeDqVNab4C9VVpXpump",
+          "type": "token"
+        }
+      },
+      "quote_token": {
+        "data": {
+          "id": "solana_So11111111111111111111111111111111111111112",
+          "type": "token"
+        }
+      },
+      "dex": {
+        "data": {
+          "id": "pump-fun",
+          "type": "dex"
+        }
+      }
+    },
+    "attributes": {
+      "address": "5c2951Qb9XsnR7vD76mKFzdHcpP1cfNFmh3rCxAgTgv1",
+      "reserve_in_usd": "26901.0522",
+      "base_token_price_usd": "0.0000089914023979653780809394451053147719280236755013377235637405492"
+    }
+  },
+  "trade": {
+    "block_timestamp": "2026-12-16T20:49:53Z",
+    "is_anomalous": false,
+    "from_token_address": "So11111111111111111111111111111111111111112",
+    "to_token_address": "F9SKdWLm8z8o21ZsvKRrc7mTLEeDqVNab4C9VVpXpump",
+    "price_from_in_usd": "54.059293971639309361218490313418399049602743388",
+    "price_to_in_usd": "0.0000353264182443700955720415933136552060086638737890837207545296572"
+  },
+  "swap_pair": {
+    "chainId": "solana",
+    "dexId": "pumpswap",
+    "pairAddress": "BUMh6YebpBvAh4by4oTGJUvzQ9CvH6dqPgrZvXFDMwC1",
+    "priceUsd": "0.004220",
+    "baseToken": {
+      "address": "5yC9BM8KUsJTPbWPLfA2N8qH1s9V8DQ3Vcw1G6Jdpump"
+    },
+    "quoteToken": {
+      "address": "So11111111111111111111111111111111111111112"
+    }
+  },
+  "swap_pool": {
+    "id": "solana_BUMh6YebpBvAh4by4oTGJUvzQ9CvH6dqPgrZvXFDMwC1",
+    "relationships": {
+      "base_token": {
+        "data": {
+          "id": "solana_5yC9BM8KUsJTPbWPLfA2N8qH1s9V8DQ3Vcw1G6Jdpump",
+          "type": "token"
+        }
+      },
+      "quote_token": {
+        "data": {
+          "id": "solana_So11111111111111111111111111111111111111112",
+          "type": "token"
+        }
+      },
+      "dex": {
+        "data": {
+          "id": "pumpswap",
+          "type": "dex"
+        }
+      }
+    },
+    "attributes": {
+      "address": "BUMh6YebpBvAh4by4oTGJUvzQ9CvH6dqPgrZvXFDMwC1",
+      "reserve_in_usd": "247355.5573",
+      "base_token_price_usd": "0.00424348144896124073467878935732849352887372444117474779680797255"
+    }
+  }
+}

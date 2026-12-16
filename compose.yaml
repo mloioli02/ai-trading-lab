@@ -1,0 +1,33 @@
+services:
+  lab:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 45s
+    # Linux host loopback only. Tailscale Serve terminates private HTTPS.
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    environment:
+      LAB_DASHBOARD_HOST: "${LAB_DASHBOARD_HOST:?Run deploy/setup.sh first}"
+    volumes:
+      - type: bind
+        source: ./state
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.secrets/dashboard
+        target: /run/secrets/dashboard
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

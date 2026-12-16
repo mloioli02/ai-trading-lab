@@ -2,7 +2,13 @@
 
 Compare three independent paper accounts on live public observations or historical prices. Each starts with **$100.00 USD** and no asset holdings. The control and conservative strategies provide benchmarks for the memory strategy.
 
-Historical replay runs offline. The continuous runner and collector make read-only public HTTPS requests. The lab has no wallet, credentials, exchange client, live order route, or data generator. No results establish future profitability.
+Historical replay runs offline. The continuous runner and collector make read-only public HTTPS requests. The lab has no wallet, trading credentials, exchange client, live order route, or data generator. No results establish future profitability.
+
+## Run continuously in the cloud
+
+Follow the [one-command Ubuntu deployment guide](docs/cloud.md) for a private password-protected dashboard on your computer and phone. Docker resumes all three strategies from persistent SQLite storage, checks the runner, and makes daily backups. The dashboard separates estimated executable value, stale holdings and blocked exits, and includes daily UTC performance summaries and system health.
+
+See [free market feeds and validation results](docs/feeds.md) for batch lookups, fallback quote checks and liquidity limits. No cloud account is required for local use.
 
 ## Start the continuous paper lab
 

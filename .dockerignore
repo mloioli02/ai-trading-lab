@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!trading_lab/
+trading_lab/**
+!trading_lab/*.py
+!trading_lab/dashboard.html

@@ -5,13 +5,19 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#192f31;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main,header>div{width:min(1260px,94%);margin:auto}header{background:#102f33;color:#fff}header>div,.row,.brand,nav{display:flex;align-items:center;gap:12px}header>div{padding:19px 0;justify-content:space-between}.brand{font-size:19px;font-weight:650;letter-spacing:-.5px}.badge{font:600 11px monospace;background:#20494b;color:#acf0cf;padding:6px 9px;border-radius:5px;letter-spacing:1px}.head{justify-content:space-between;margin:28px 0 18px}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:-1px}h2{font-size:16px;letter-spacing:-.25px}small,.muted,dt{color:#607477;font-size:12px}#status{color:#ffe192;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card,section{background:white;border:1px solid #d9e0dc;border-radius:12px;padding:20px;min-width:0}.value{font-size:34px;font-weight:600;letter-spacing:-1.3px;margin:9px 0 12px}dl{display:grid;grid-template-columns:1fr auto;gap:6px;margin:0}dd{margin:0;font-weight:550}.dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:8px}.panel{display:grid;grid-template-columns:2.12fr 1fr;gap:16px;margin:16px 0}.chart{height:245px;margin-top:12px}canvas{width:100%;height:100%}.end{margin-left:auto}.bad{color:#ac492f}.good{color:#087559}.health dl{margin-top:14px;gap:9px}.note{margin-top:12px;padding:10px 12px;font-size:12px;border-radius:6px;background:#faf3e3;color:#805419}nav{gap:18px;overflow:auto;border-bottom:1px solid #e4e9e7}button{white-space:nowrap;background:none;font:inherit;font-size:13px;color:#536a6c;border:0;padding:0 0 12px;cursor:pointer}button[aria-pressed=true]{color:#126556;box-shadow:inset 0 -3px #126556;font-weight:650}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}td,th{padding:11px 14px 11px 0;border-bottom:1px solid #edf0ee}th{color:#627577;font-size:12px;font-weight:500}.scroll{overflow:auto;max-height:420px}.empty{padding:34px 0;text-align:center;color:#657575}.reason{min-width:180px;max-width:430px;white-space:normal;overflow-wrap:anywhere}footer{padding:16px 2px 35px;line-height:1.8}code{font-size:12px}.sub{margin:10px 0 0;font-size:12px;color:#516668}#warning:empty{display:none}
 @media(max-width:850px){.grid,.panel{grid-template-columns:1fr}.brand{font-size:16px}.badge{font-size:10px}.card{padding:14px}.row,.brand,header>div{flex-wrap:wrap}h1{font-size:23px}.value{font-size:27px}.head{margin:18px 0}.panel{margin:12px 0}.grid{gap:10px}.chart{height:210px}}
+select{background:#fff;border:1px solid #b8c9c6;padding:6px 10px;border-radius:6px;color:#192f31;font:inherit}
+.summary{margin-bottom:16px}.summary .row{justify-content:space-between}.summary label{font-size:13px}
+.health dd{text-align:right}.health dl{grid-template-columns:1fr 1fr}.value{margin:0 0 12px}.card small{display:block;margin-top:12px}
 </style></head>
 <body><header><div><div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="none" stroke="#8ee4bc" stroke-width="3" d="M2 15h5l4-10 6 18 4-11h5"/></svg>AI Trading Lab <span class="badge">PAPER ONLY</span></div><span id="status" role="status">Connecting to local runner…</span></div></header>
 <main><div class="row head"><div><h1>Portfolio overview</h1><p class="muted">Pump.fun · Solana · USD · $100 initial cash per strategy</p></div><small id="clock"></small></div>
-<div id="cards" class="grid"></div><div class="panel"><section><div class="row"><h2>Portfolio equity</h2><small class="end">USD · last 600 observations</small></div><div class="chart"><canvas id="plot" aria-label="Marked equity history in US dollars"></canvas></div></section>
-<section class="health"><h2>Market data</h2><dl id="health"></dl><div class="note" id="warning"></div></section></div>
+<div id="cards" class="grid"></div>
+<p class="sub">Estimated executable value includes cash and eligible paper exits after costs. Stale and blocked amounts are excluded. Fills can still fail.</p><div class="panel"><section><div class="row"><h2>Marked equity</h2><small class="end">USD · last 600 observations</small></div><div class="chart"><canvas id="plot" aria-label="Marked equity history in US dollars"></canvas></div></section>
+<section class="health"><h2>System &amp; market data</h2><dl id="health"></dl><div class="note" id="warning"></div></section></div>
+<section class="summary"><div class="row"><h2>Daily performance</h2><label>UTC day &nbsp;<select id="day"></select></label></div>
+<div class="scroll" id="summary"></div><p class="sub" id="coverage"></p></section>
 <section><nav id="tabs" aria-label="Activity"></nav><div id="activity" class="scroll"></div><p id="detail" class="sub"></p></section>
-<footer class="muted"><div id="rules"></div>Prices are last observed marks. Equity excludes future exit costs. Unpriced positions may be impossible to sell. All times are local.</footer></main>
+<footer class="muted"><div id="rules"></div>Prices are last observed marks. Equity excludes future exit costs. Unpriced positions may be impossible to sell. Daily summaries use UTC. Other times are local.</footer></main>
 <script>
 'use strict';
 const el=id=>document.getElementById(id), names={baseline:'Control',memory:'Memory',conservative:'Conservative'}, colors=['#127860','#4b61cc','#bc651d'];
@@ -39,11 +45,11 @@ function graph(){
 const tabs={positions:'Open positions',orders:'Pending',trades:'Closed trades',rejections:'Rejections',vetoes:'Memory vetoes',decisions:'Memory checks',failed:'Failed fills',incidents:'Feed log'};
 function activity(){
  const rows=data[active], isReject=['rejections','vetoes'].includes(active),view=active==='vetoes'?'rejections':active;
- const headers={positions:['Entry','Mark','Units','Unrealized','Last mark'],orders:['Side','Queued','Reason'],trades:['Closed','Exit','Units','Exit fee','Net P&L','Reason'],rejections:['Time','Decision','5 min','30 min','Reason'],decisions:['Time','Decision','Reason'],failed:['Time','Reason'],incidents:['Time','Source','Event']}[view];
+ const headers={positions:['Entry','Mark','Units','Unrealized','Net exit','Last mark','Exit status'],orders:['Side','Queued','Reason'],trades:['Closed','Exit','Units','Exit fee','Net P&L','Reason'],rejections:['Time','Decision','5 min','30 min','Reason'],decisions:['Time','Decision','Reason'],failed:['Time','Reason'],incidents:['Time','Source','Event']}[view];
  const cells=rows.map(row=>{
  const follow=p=>p==null?'—':pct(Number(p)/Number(row.price)-1);
  const note='<span>'+esc(row.reason)+'</span>';
- const fields={positions:[price(row.entry),price(row.mark),Number(row.qty).toFixed(4),pnl(row.unrealized),when(row.updated)+(row.stale?' · STALE':'')],orders:[esc(row.side),when(row.time),note],trades:[when(row.stamp),price(row.price),Number(row.quantity).toFixed(4),cash(row.fee),pnl(row.pnl),note],rejections:[when(row.stamp),esc(row.kind),follow(row.after_5m),follow(row.after_30m),note],decisions:[when(row.stamp),'Allowed',note],failed:[when(row.stamp),note],incidents:[when(row.stamp),esc(short(row.source||'')),esc(row.detail)]}[view];
+ const fields={positions:[price(row.entry),price(row.mark),Number(row.qty).toFixed(4),pnl(row.unrealized),row.exit_net==null?'—':cash(row.exit_net),when(row.updated),esc(row.exit_status)],orders:[esc(row.side),when(row.time),note],trades:[when(row.stamp),price(row.price),Number(row.quantity).toFixed(4),cash(row.fee),pnl(row.pnl),note],rejections:[when(row.stamp),esc(row.kind),follow(row.after_5m),follow(row.after_30m),note],decisions:[when(row.stamp),'Allowed',note],failed:[when(row.stamp),note],incidents:[when(row.stamp),esc(short(row.source||'')),esc(row.detail)]}[view];
  if(active!=='incidents')fields.unshift(esc(names[row.name]),'<code title="'+esc(row.mint)+'">'+esc(short(row.mint))+'</code>');
  return '<tr>'+fields.map((s,i)=>'<td class="'+(i===fields.length-1?'reason':'')+'">'+s+'</td>').join('')+'</tr>'});
  if(active!=='incidents')headers.unshift('Strategy','Mint');
@@ -52,18 +58,41 @@ function activity(){
  document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-pressed',String(b.id===active));b.textContent=tabs[b.id]+(data[b.id].length?' · '+data[b.id].length:'')});
 }
 for(const [key,label] of Object.entries(tabs)){const b=document.createElement('button');b.id=key;b.textContent=label;b.onclick=()=>{active=key;if(data)activity()};el('tabs').append(b)}
+function daily(){
+ const select=el('day'),saved=select.value,latest=select.options[0]?.value;
+ const days=data.daily;
+ if(days.map(d=>d.day).join()!==Array.from(select.options,o=>o.value).join()){
+  select.replaceChildren(...days.map(d=>new Option(d.day,d.day)));
+  if(saved!==latest&&days.some(d=>d.day===saved))select.value=saved;
+ }
+ select.disabled=!days.length;
+ const d=days.find(d=>d.day===select.value);
+ el('summary').innerHTML='';
+ el('coverage').textContent='Waiting for the first completed cycle.';
+ if(!d)return;
+ const rows=Object.entries(d.accounts).map(([name,a])=>[
+  esc(names[name]),cash(a.marked),pnl(a.change),pnl(a.realized_change),cash(a.executable),
+  cash(a.stale_value),cash(a.blocked_value),a.daily_wins+' / '+a.closes
+ ]);
+ const headers=['Strategy','Marked','Change','Realized P&L','Est. executable','Stale','Blocked','Wins / exits'];
+ el('summary').innerHTML='<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ const utc=t=>new Date(t*1000).toISOString().slice(11,19);
+ el('coverage').textContent=utc(d.first)+' – '+utc(d.last)+' UTC · '+d.cycles+' cycles · '+d.accepted+' / '+d.attempts+' fresh quotes · '+d.errors+' feed issues · longest gap '+Math.round(d.longest_gap)+'s';
+}
+el('day').onchange=daily;
 function render(){
  const h=data.health,r=h.rules||{},cycle=h.last_cycle||{};
  el('clock').textContent='Updated '+when(h.now);
- el('cards').innerHTML=data.accounts.map((a,i)=>'<div class="card"><h2><span class="dot" style="background:'+colors[i]+'"></span>'+names[a.name]+(a.halted?' · Halted':'')+'</h2><div class="value">'+cash(a.equity)+'</div><dl>'+pairs([['Cash',cash(a.cash)],['Realized P&L',pnl(a.realized)],['Unrealized P&L',pnl(a.unrealized)],['Win rate · '+a.closed+' closed',a.closed?pct(a.wins/a.closed):'—'],['Max drawdown',pct(a.drawdown)]])+'</dl></div>').join('');
- const paused=h.pump_blocked>h.now||h.dex_blocked>h.now;
+ el('cards').innerHTML=data.accounts.map((a,i)=>'<div class="card"><h2><span class="dot" style="background:'+colors[i]+'"></span>'+names[a.name]+(a.halted?' · Halted':'')+'</h2><small>Estimated executable value</small><div class="value">'+cash(a.executable)+'</div><dl>'+pairs([['Cash',cash(a.cash)],['Marked equity',cash(a.equity)],['Stale marks',cash(a.stale_value)],['Blocked marks',cash(a.blocked_value)],['Realized P&L',pnl(a.realized)],['Unrealized P&L',pnl(a.unrealized)],['Win rate · '+a.closed+' closed',a.closed?pct(a.wins/a.closed):'—'],['Max drawdown',pct(a.drawdown)]])+'</dl></div>').join('');
+ const paused=h.pump_blocked>h.now||h.dex_blocked>h.now||h.gecko_blocked>h.now;
  el('status').textContent=!h.running?'Runner stopped':paused?'Provider backoff':!h.last_observation?'Awaiting data':h.stale?'Stale quotes':cycle.errors?'Partial coverage':'Collecting data';
- el('health').innerHTML=pairs([['Launches seen',h.seen||0],['Sampled mints',h.sampled],['Monitoring',h.watching||0],['Accepted quotes',h.quotes],['With reported liquidity',h.quotes?pct(h.liquid/h.quotes):'—'],['Latest cycle',cycle.attempts==null?'Pending':cycle.accepted+' / '+cycle.attempts+' fresh'],['Last price',when(h.last_observation)],['Last discovery',when(h.discovery)]]);
+ el('health').innerHTML=pairs([['Launches seen',h.seen||0],['Sampled mints',h.sampled],['Monitoring',h.watching||0],['Accepted quotes',h.quotes],['With reported liquidity',h.quotes?pct(h.liquid/h.quotes):'—'],['Latest cycle',cycle.attempts==null?'Pending':cycle.accepted+' / '+cycle.attempts+' fresh'],['Last price',when(h.last_trade)],['Last discovery',when(h.discovery)],['Heartbeat',when(h.heartbeat)],['Started',when(h.last_restart)],['Last backup',when(h.last_backup)],['Free storage',h.free_bytes==null?'—':(h.free_bytes/2**30).toFixed(2)+' GiB']]);
  const stale=data.positions.filter(p=>p.stale).length;
- el('warning').textContent=[stale?stale+' stale position marks.':'',h.backlog?'Launch backlog.':'',cycle.errors?cycle.errors+' feed issues in last cycle.':'',paused?'Waiting for provider cooldown.':''].filter(Boolean).join(' ');
+ el('warning').textContent=[...h.alerts,stale?stale+' stale position marks.':'',h.backlog?'Launch backlog.':'',cycle.errors?cycle.errors+' feed issues in last cycle.':'',paused?'Waiting for provider cooldown.':''].filter(Boolean).join(' ');
  el('rules').textContent=r.allocation?'Entry cap '+pct(r.allocation)+' · Stop '+pct(r.stop)+' · Trail '+pct(r.trail)+' · Memory '+(r.memory?'on':'off'):'';
- graph();activity();
+ graph();activity();daily();
 }
-async function refresh(){try{const res=await fetch('/api/status',{cache:'no-store'});if(!res.ok)throw Error();data=await res.json();render()}catch{el('status').textContent='Disconnected · last view frozen'}finally{setTimeout(refresh,5000)}}
+async function refresh(){try{if(document.hidden && data)return;const res=await fetch('/api/status',{cache:'no-store'});if(!res.ok)throw Error();data=await res.json();render()}catch{el('status').textContent='Disconnected · last view frozen'}finally{setTimeout(refresh,5000)}}
 window.addEventListener('resize',graph);refresh();
 </script></body></html>
