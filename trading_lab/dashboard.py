@@ -52,6 +52,17 @@ def report(db, now):
     data["health"].update(get(db, "coverage") or refresh_stats(db))
     data["health"].update(system_health(db, now))
     data["health"]["now"] = now
+    folder = os.getenv("LAB_BRIEFS")
+    if folder:
+        try:
+            path = Path(folder) / "latest.txt"
+            if not path.is_file() or path.is_symlink():
+                raise OSError("no regular report")
+            with open(path, encoding="utf-8", opener=lambda name, flags: os.open(
+                    name, flags | getattr(os, "O_NOFOLLOW", 0))) as f:
+                data["brief"] = f.read(16000)
+        except (OSError, UnicodeError):
+            data["brief"] = "No completed UTC brief available."
     return data
 
 

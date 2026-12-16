@@ -231,3 +231,6 @@ __marimo__/
 # Private cloud runtime
 /.secrets/
 /state/
+/controls/
+/desk-state/
+/liquid-state/

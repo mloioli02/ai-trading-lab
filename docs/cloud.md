@@ -22,12 +22,25 @@ A sleeping web service or ephemeral filesystem would interrupt collection or los
 
 For the Google alternative, choose Compute Engine → VM instances → Create instance, Iowa (`us-central1`), Oregon (`us-west1`) or South Carolina (`us-east1`), E2 → e2-micro, standard provisioning, Ubuntu 24.04 LTS, **standard persistent disk** up to 30 GB, ephemeral external IPv4, no extra disks, no HTTP/HTTPS firewall checkboxes. Review billing eligibility and set budget alerts. Connect with the SSH button. Use the same command below.
 
+## Upgrade from Phase 4
+
+For an existing installation, first export a checked backup as described below. Use the existing checkout in the server console. Do not clone over the current database. If Git reports local changes or a branch conflict, stop and review them before updating.
+
+```bash
+cd /opt/ai-trading-lab
+sudo git remote set-branches --add origin codex/phase-5 && sudo git fetch origin && sudo git switch -c codex/phase-5 --track origin/codex/phase-5 && sudo bash deploy/setup.sh
+```
+
+Use this switch only once from Phase 4. This preserves the original state directory. No new server or dashboard password is needed. The installer builds three services. Check all three with `sudo docker compose ps`. Read the nightly brief on the dashboard or with `sudo cat desk-state/briefs/latest.txt`. The first brief may describe a day without data.
+
+The desk service can write only its research volume. It receives read-only views of the other databases. The separate liquid collector starts observation-only. Automatic backups from Phase 4 cover the original trading database only. Before moving or deleting a VM, stop the two additional services with `sudo docker compose stop desk liquid`, copy the complete `desk-state`, `liquid-state` and `controls` directories to trusted storage and resume with `sudo docker compose up -d`. Preserve their ownership on restore. See the [desk guide](desk.md) for controls and costs.
+
 ## 2. Paste once
 
 Use a fresh VM. This installs Git, [Docker Engine and Compose](https://docs.docker.com/engine/install/ubuntu/) and [Tailscale](https://pkgs.tailscale.com/stable/) from package repositories, enables the services at boot and prepares the state directory. It runs the offline tests in the built image, starts the collector and checks that anonymous access is denied before setting up HTTPS.
 
 ```bash
-sudo apt-get update && sudo apt-get install -y git ca-certificates && sudo git clone --single-branch --branch codex/phase-4 https://github.com/mloioli02/ai-trading-lab.git /opt/ai-trading-lab && sudo bash /opt/ai-trading-lab/deploy/setup.sh
+sudo apt-get update && sudo apt-get install -y git ca-certificates && sudo git clone --single-branch --branch codex/phase-5 https://github.com/mloioli02/ai-trading-lab.git /opt/ai-trading-lab && sudo bash /opt/ai-trading-lab/deploy/setup.sh
 ```
 
 - Open the Tailscale sign-in link shown in the console on your computer. Approve your own server on the same account. Return to the console.

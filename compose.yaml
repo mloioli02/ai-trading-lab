@@ -13,8 +13,12 @@ services:
     tmpfs:
       - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
     environment:
+      LAB_CONTROLS: /controls
+      LAB_BRIEFS: /briefs
       LAB_DASHBOARD_HOST: "${LAB_DASHBOARD_HOST:?Run deploy/setup.sh first}"
     volumes:
+      - ./controls:/controls:ro
+      - ./desk-state/briefs:/briefs:ro
       - type: bind
         source: ./state
         target: /data
@@ -31,3 +35,40 @@ services:
       options:
         max-size: "5m"
         max-file: "3"
+
+
+  liquid:
+    build: .
+    command: ["python", "-m", "trading_lab.liquid", "--db", "/liquid/paper.sqlite3", "--controls", "/controls"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./controls:/controls:ro
+      - ./liquid-state:/liquid
+    logging:
+      driver: local
+      options: {max-size: "5m", max-file: "3"}
+
+  desk:
+    build: .
+    command: ["python", "-m", "trading_lab.desk", "--daemon", "--root", "/desk",
+              "--benchmark", "/benchmarks/live.sqlite3", "--liquid", "/observations/paper.sqlite3"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./desk-state:/desk
+      - ./state:/benchmarks:ro
+      - ./liquid-state:/observations:ro
+    logging:
+      driver: local
+      options: {max-size: "5m", max-file: "3"}

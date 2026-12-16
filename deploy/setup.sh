@@ -49,12 +49,13 @@ host=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sy
 [[ "$host" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+\.ts\.net$ ]] || { echo 'Enable MagicDNS in Tailscale and run setup again.'; exit 1; }
 printf 'LAB_DASHBOARD_HOST=%s\n' "$host" > .env
 
-install -d -m 0700 -o 10001 -g 10001 state
+install -d -m 0700 -o 10001 -g 10001 state desk-state desk-state/briefs liquid-state
+install -d -m 0755 -o root -g root controls
 if [[ ! -s .secrets/dashboard ]]; then set_password; fi
 docker compose config --quiet
 docker compose build --pull
 # Exercise the installed image and all offline tests before starting the runner.
-docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" lab python -m unittest discover -q
+docker compose run --rm --no-deps -T -e LAB_CONTROLS=/tmp -v "$PWD/tests:/app/tests:ro" lab python -m unittest discover -q
 docker compose up -d --wait --wait-timeout 180
 docker compose exec -T lab python -m trading_lab.cloud health
 code=$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/status)

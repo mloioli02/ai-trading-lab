@@ -4,6 +4,7 @@ import shutil
 from datetime import UTC, datetime
 from decimal import Decimal as D
 
+from .wall import stopped
 from .history import Observation
 from .portfolio import Rules, dump, equity, fill_terms, get, portfolios
 
@@ -94,6 +95,8 @@ def system_health(db, now):
     path = db.execute("PRAGMA database_list").fetchone()[2]
     free = shutil.disk_usage(path).free if path else None
     flags = []
+    if stopped():
+        flags.append("Operator stop · paper fills frozen")
     if not get(db, "running", False):
         flags.append("Runner stopped")
     elif now - max(last, get(db, "started", 0)) > max(180, 3 * interval):

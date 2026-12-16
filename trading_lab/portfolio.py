@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .engine import LOT, START, ZERO
 from .history import Observation, parse_time
+from .wall import stopped
 
 NAMES = ("baseline", "memory", "conservative")
 SCHEMA = """
@@ -319,6 +320,8 @@ def observe(db, bar: Observation, rules: Rules):
         raise ValueError("invalid or stale token observation")
     with db, localcontext(Context(prec=60)):
         db.execute("BEGIN IMMEDIATE")
+        if stopped():
+            raise ValueError("operator stop")
         previous = db.execute("""SELECT * FROM ticks WHERE mint=?
                               ORDER BY trade_time DESC LIMIT 1""", (bar.mint,)).fetchone()
         if previous and (trade <= previous["trade_time"] or now <= previous["stamp"]):

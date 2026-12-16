@@ -15,6 +15,7 @@ from threading import Thread
 from urllib.error import HTTPError
 
 from .__main__ import decimal_arg
+from .wall import stopped
 from .feeds import Batch, GECKO, supplement
 from .history import enrich, parse_time
 from .portfolio import (Rules, connect, dump, expire_entries, get, observe, portfolios, put,
@@ -189,7 +190,8 @@ def cycle(db, fetch, rules, limit):
         put(db, "started", started)
         put(db, "rules", vars(rules))
     opening = portfolio_snapshot(db, started)
-    expire_entries(db, started)
+    if not stopped():
+        expire_entries(db, started)
     try:
         discover(db, fetch)
     except FEED_ERRORS as exc:
@@ -211,7 +213,8 @@ def cycle(db, fetch, rules, limit):
         except FEED_ERRORS as exc:
             error = str(exc)[:240]
             incident(db, mint, error)
-            unavailable_exit(db, mint, time.time(), error)
+            if not stopped():
+                unavailable_exit(db, mint, time.time(), error)
         with db:
             db.execute("UPDATE launches SET polled=?,last_error=? WHERE mint=?", (time.time(), error, mint))
             put(db, "heartbeat", time.time())

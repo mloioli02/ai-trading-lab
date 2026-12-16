@@ -4,6 +4,18 @@ Compare three independent paper accounts on live public observations or historic
 
 Historical replay runs offline. The continuous runner and collector make read-only public HTTPS requests. The lab has no wallet, trading credentials, exchange client, live order route, or data generator. No results establish future profitability.
 
+## Phase 5 · autonomous research desk
+
+On macOS or Linux with Python 3.11+ run a private liquid-market sample and research cycle from this checkout.
+
+```sh
+python3 -m trading_lab.liquid --once && python3 -m trading_lab.desk
+```
+
+This uses free public data for BTC, ETH and SOL. It keeps the original benchmark database separate. The first study rejected all six candidates. New liquid accounts require a validated version and explicit operator approval. The three original simulations still run independently.
+
+[Research guide and costs](docs/desk.md) · [Coverage and validation findings](docs/phase5-results.md) · [Agent rules](AGENTS.md) · [Upgrade a Phase 4 server](docs/cloud.md#upgrade-from-phase-4)
+
 ## Run continuously in the cloud
 
 Follow the [one-command Ubuntu deployment guide](docs/cloud.md) for a private password-protected dashboard on your computer and phone. Docker resumes all three strategies from persistent SQLite storage, checks the runner, and makes daily backups. The dashboard separates estimated executable value, stale holdings and blocked exits, and includes daily UTC performance summaries and system health.
