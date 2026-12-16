@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local market exports and paper-trading history
+/data/
+/runs/
+*.sqlite3
+*.sqlite3-*
