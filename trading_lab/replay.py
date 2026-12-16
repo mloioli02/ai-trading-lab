@@ -11,7 +11,7 @@ from decimal import Context, Decimal, localcontext
 from itertools import chain
 from pathlib import Path
 
-from .engine import FEE, LOT, START, Account, Fill, accounts
+from .engine import LOT, START, Account, Experiment, Fill, accounts
 from .history import Observation, observations
 from .strategies import Memory
 
@@ -27,6 +27,30 @@ CREATE TABLE IF NOT EXISTS runs (
     lot_size TEXT NOT NULL,
     memory_from INTEGER REFERENCES runs(id),
     memory_counts TEXT
+);
+CREATE TABLE IF NOT EXISTS experiments (
+    run_id INTEGER PRIMARY KEY REFERENCES runs(id),
+    mode TEXT NOT NULL,
+    mint TEXT,
+    settings_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS market_data (
+    run_id INTEGER NOT NULL REFERENCES runs(id),
+    observed_at TEXT NOT NULL,
+    close TEXT NOT NULL,
+    liquidity_usd TEXT,
+    fill_allowed INTEGER NOT NULL,
+    features_json TEXT NOT NULL,
+    PRIMARY KEY(run_id, observed_at)
+);
+CREATE TABLE IF NOT EXISTS decisions (
+    run_id INTEGER NOT NULL REFERENCES runs(id),
+    strategy TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    signal_time TEXT NOT NULL,
+    side TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    outcome TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS trades (
     id INTEGER PRIMARY KEY,
@@ -68,16 +92,18 @@ class Result:
     accounts: list[Account]
 
 
-def load_memory(db: sqlite3.Connection, source: int | None, market: str, start: datetime) -> Memory:
+def load_memory(db: sqlite3.Connection, source: int | None, market: str, start: datetime,
+                mint: str | None = None) -> Memory:
     if source is None:
         return Memory()
     row = db.execute(
-        "SELECT market, last_time, memory_counts FROM runs WHERE id = ?", (source,)
+        """SELECT market, last_time, memory_counts, mint FROM runs
+           LEFT JOIN experiments ON id = run_id WHERE id = ?""", (source,)
     ).fetchone()
     if row is None:
         raise ValueError(f"memory run {source} does not exist")
-    if row[0] != market or datetime.fromisoformat(row[1]) >= start:
-        raise ValueError("memory requires the same market and a strictly earlier run")
+    if row[0] != market or row[3] != mint or datetime.fromisoformat(row[1]) >= start:
+        raise ValueError("memory requires the same market and mint, and a strictly earlier run")
     return Memory(counts=json.loads(row[2]))
 
 
@@ -88,12 +114,13 @@ def log_fill(db: sqlite3.Connection, run_id: int, name: str, fill: Fill) -> None
             price, quantity, fee, cash_after, position_after)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (run_id, name, fill.order.signal_time.isoformat(), fill.observation.timestamp.isoformat(),
-         fill.order.side, fill.order.reason, str(fill.observation.close), str(fill.quantity),
+         fill.order.side, fill.order.reason, str(fill.price), str(fill.quantity),
          str(fill.fee), str(fill.cash), str(fill.position)),
     )
 
 
-def replay(csv_path: Path, market: str, database: Path, memory_from: int | None = None) -> Result:
+def replay(csv_path: Path, market: str, database: Path, memory_from: int | None = None,
+           *, experiment: Experiment | None = None) -> Result:
     """Stream a CSV into a fresh set of accounts. Each invocation gets its own run ID."""
     market = market.upper()
     if not re.fullmatch(r"[A-Z0-9]{1,20}-USD", market):
@@ -106,23 +133,49 @@ def replay(csv_path: Path, market: str, database: Path, memory_from: int | None 
     with csv_path.open(encoding="utf-8-sig", newline="") as stream, localcontext(Context(prec=60)):
         bars = observations(stream)
         first = next(bars)
+        if first.enriched:
+            experiment = experiment or Experiment()
+        rules = experiment or Experiment()
         database.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(database)) as db, db:
             db.execute("PRAGMA foreign_keys = ON")
             db.executescript(SCHEMA)
-            memory = load_memory(db, memory_from, market, first.timestamp)
-            traders = accounts(memory)
+            memory = load_memory(db, memory_from, market, first.timestamp, first.mint)
+            traders = accounts(memory, experiment)
             cursor = db.execute(
                 """INSERT INTO runs (market, first_time, fee_rate, lot_size, memory_from)
                    VALUES (?, ?, ?, ?, ?)""",
-                (market, first.timestamp.isoformat(), str(FEE), str(LOT), memory_from),
+                (market, first.timestamp.isoformat(), str(rules.fee), str(LOT), memory_from),
             )
             run_id = cursor.lastrowid
+            db.execute(
+                "INSERT INTO experiments VALUES (?, ?, ?, ?)",
+                (run_id, "matched" if experiment else "legacy", first.mint,
+                 json.dumps(asdict(rules), default=str, sort_keys=True)),
+            )
             digest = hashlib.sha256()
             for count, bar in enumerate(chain((first,), bars), start=1):
                 digest.update(f"{bar.timestamp.isoformat()},{bar.close.normalize()}\n".encode())
+                if bar.mint != first.mint:
+                    raise ValueError("one mint per replay is required")
+                stamp = bar.timestamp.isoformat()
+                if experiment:
+                    attributes = json.dumps(bar.features, sort_keys=True)
+                    liquidity = None if bar.liquidity_usd is None else str(bar.liquidity_usd)
+                    db.execute("INSERT INTO market_data VALUES (?, ?, ?, ?, ?, ?)",
+                               (run_id, stamp, str(bar.close), liquidity, bar.fill_allowed, attributes))
+                    metadata = [bar.mint, bar.liquidity_column, liquidity, bar.fill_allowed, attributes]
+                    digest.update((json.dumps(metadata) + "\n").encode())
                 for account in traders:
+                    order = account.pending
                     fill = account.step(bar)
+                    if order and account.rejected:
+                        db.execute("INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                   (run_id, account.name, stamp, order.signal_time.isoformat(),
+                                    order.side, order.reason, account.rejected))
+                    if account.vetoed:
+                        db.execute("INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                   (run_id, account.name, stamp, stamp, "buy", "strategy", "memory_veto"))
                     if fill is not None:
                         log_fill(db, run_id, account.name, fill)
 
