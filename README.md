@@ -1,10 +1,22 @@
 # AI Trading Lab
 
-Compare three independent paper accounts on the same historical cryptocurrency prices. Each starts with **$100.00 USD** and no asset holdings. Two rules provide benchmarks for a small online learning model.
+Compare three independent paper accounts on live public observations or historical prices. Each starts with **$100.00 USD** and no asset holdings. The control and conservative strategies provide benchmarks for the memory strategy.
 
-Historical replay runs offline. A separate opt-in collector makes read-only public HTTPS requests. It has no wallet, credentials, exchange client, live order route, or data generator. Results describe one replay and provide no evidence of future profitability.
+Historical replay runs offline. The continuous runner and collector make read-only public HTTPS requests. The lab has no wallet, credentials, exchange client, live order route, or data generator. No results establish future profitability.
 
-## Quick start
+## Start the continuous paper lab
+
+From the repository root with Python 3.11+ and SQLite support, run
+
+```sh
+python3 -m trading_lab.live
+```
+
+Open [the local dashboard](http://127.0.0.1:8765). The process discovers Pump.fun launches, samples a limited watchlist and updates three simulated portfolios. It needs network access for free public data only. There are no external Python dependencies or API credentials. Stop with Ctrl+C. Repeating the command resumes the same SQLite database at `runs/live.sqlite3`. Use a different `--db` path for a clean experiment. Run one process per database.
+
+The dashboard refreshes every five seconds. The default sampling cycle is one minute. A new run starts with empty history and three balances of $100 each. Only fresh quotes with sufficient pool liquidity can fill a simulated order. See the [continuous operation guide](docs/continuous.md) for settings, accounting, recovery, memory and limitations.
+
+## Offline quick start
 
 Use Python 3.11 or later with SQLite support. Everything runs from the repository root using the standard library. No installation or API key is required.
 
