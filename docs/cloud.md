@@ -25,7 +25,7 @@ For the Google alternative, choose Compute Engine → VM instances → Create in
 
 ## Upgrade from Phase 4 or 5
 
-For an existing installation, first export a checked backup as described below. Use the existing checkout in the server console. Do not clone over the current database. If Git reports local changes or a branch conflict, stop and review them before updating.
+For the first upgrade, **before switching branches**, stop all writers with `sudo docker compose stop`, copy the existing state directories to trusted storage and confirm the copy. Review existing controls and retain any STOP file. Never merge independent experiments. Use the existing checkout in the server console. Do not clone over the current database. If Git reports local changes or a branch conflict, stop and review them before updating.
 
 ```bash
 cd /opt/ai-trading-lab
@@ -34,7 +34,7 @@ sudo git remote set-branches --add origin codex/phase-6 && sudo git fetch origin
 
 Use this switch only once from Phase 4 or Phase 5. This preserves the original state directory. No new server or dashboard password is needed. The installer builds three services. Check all three with `sudo docker compose ps`. Read the nightly brief on the dashboard or with `sudo cat desk-state/briefs/latest.txt`. The first brief may describe a day without data.
 
-The desk service can write only its research volume. It receives read-only views of the other databases. The separate liquid collector starts observation-only. For the first upgrade, **before switching branches**, stop all writers with `sudo docker compose stop`, copy the existing state directories to trusted storage and confirm the copy. Review existing controls and retain any STOP file. Never merge independent experiments.
+The desk service can write only its research volume. It receives read-only views of the other databases. The separate liquid collector starts observation-only.
 
 ## 2. Paste once
 

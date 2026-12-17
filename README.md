@@ -8,7 +8,7 @@ Historical replay runs offline. The continuous runner and collector make read-on
 
 **NO STRATEGY QUALIFIED.** Of 158 registered historical trials, 128 were rejected and 30 were inconclusive. The three original portfolios remain unchanged. No shadow account was opened. The cloud services collect public market data, simulate the original experiment and prepare reports. The separate Mac workflow handles historical research.
 
-[Start here and reproduce the study](docs/phase6.md) · [Private cloud setup](docs/cloud.md) · [Historical results and calibration](reports/historical.md) · [Registry](reports/registry.csv) · [Knowledge base](docs/literature.json) · [Field observations](reports/field.md)
+[Executive summary, tests and cost](reports/production.md) · [Reproduce the study](docs/phase6.md) · [Private cloud setup](docs/cloud.md) · [Historical results and calibration](reports/historical.md) · [Registry](reports/registry.csv) · [Knowledge base](docs/literature.json) · [Field observations](reports/field.md)
 
 ## Phase 5 · autonomous research desk
 
