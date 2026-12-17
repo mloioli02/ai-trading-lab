@@ -1,0 +1,9 @@
+[Unit]
+Description=AI Trading Lab consistent SQLite backup
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ai-trading-lab
+ExecStart=/usr/bin/python3 deploy/snapshot.py
+UMask=0077

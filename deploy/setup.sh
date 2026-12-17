@@ -55,11 +55,16 @@ if [[ ! -s .secrets/dashboard ]]; then set_password; fi
 docker compose config --quiet
 docker compose build --pull
 # Exercise the installed image and all offline tests before starting the runner.
-docker compose run --rm --no-deps -T -e LAB_CONTROLS=/tmp -v "$PWD/tests:/app/tests:ro" lab python -m unittest discover -q
+docker compose run --rm --no-deps -T -e LAB_CONTROLS=/tmp -v "$PWD/tests:/app/tests:ro" -v "$PWD/deploy:/app/deploy:ro" lab python -m unittest discover -q
 docker compose up -d --wait --wait-timeout 180
 docker compose exec -T lab python -m trading_lab.cloud health
 code=$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/status)
 [[ "$code" == 401 ]] || { echo "Stopped setup. Expected password protection, got HTTP $code"; exit 1; }
+install -m 0644 deploy/lab-snapshot.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lab-snapshot.timer
+systemctl start lab-snapshot.service
 echo 'Follow any Tailscale link to enable private HTTPS.'
 tailscale serve --bg http://127.0.0.1:8765
+curl --retry 4 --retry-all-errors --max-time 30 -sS -o /dev/null -w '%{http_code}' "https://$host/api/status" | grep -qx 401
 printf '\nPrivate paper dashboard: https://%s/   Username: lab\n' "$host"

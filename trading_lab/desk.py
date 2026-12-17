@@ -20,7 +20,7 @@ def publish(root, body, name):
     tmp.replace(path / name)
 
 
-def review(db, root, benchmark, liquid, now, download=True):
+def review(db, root, benchmark, liquid, now, download=True, studies=True):
     """On first launch review yesterday. On restart catch up from the last saved day."""
     yesterday = (now - timedelta(minutes=5)).date() - timedelta(days=1)
     last = db.execute("SELECT max(day) FROM briefs").fetchone()[0]
@@ -30,7 +30,8 @@ def review(db, root, benchmark, liquid, now, download=True):
             collect(root / "history")
         except (ValueError, OSError, HTTPException, TypeError, KeyError, IndexError) as exc:
             event(db, "collection incomplete", exc)
-    run_studies(db, root / "history")
+    if studies:
+        run_studies(db, root / "history")
     while start <= yesterday:
         body = compose(db, benchmark, liquid, start)
         with db:
@@ -51,6 +52,7 @@ def main():
     parser.add_argument("--liquid", type=Path, default=Path("runs/liquid/paper.sqlite3"))
     parser.add_argument("--daemon", action="store_true", help="review daily at 00:05 UTC with catch-up")
     parser.add_argument("--offline", action="store_true", help="only use existing snapshots")
+    parser.add_argument("--reports-only", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     args.root.mkdir(parents=True, exist_ok=True)
@@ -61,7 +63,7 @@ def main():
             now = datetime.now(UTC)
             due = (now - timedelta(minutes=5)).date()
             if last is None or last < due:
-                current = review(db, args.root, args.benchmark, args.liquid, now, not args.offline)
+                current = review(db, args.root, args.benchmark, args.liquid, now, not (args.offline or args.reports_only), not args.reports_only)
                 print("Partial day preview\n" + current, flush=True)
                 last = due
             if not args.daemon:

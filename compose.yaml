@@ -56,7 +56,7 @@ services:
 
   desk:
     build: .
-    command: ["python", "-m", "trading_lab.desk", "--daemon", "--root", "/desk",
+    command: ["python", "-m", "trading_lab.desk", "--daemon", "--reports-only", "--root", "/desk",
               "--benchmark", "/benchmarks/live.sqlite3", "--liquid", "/observations/paper.sqlite3"]
     healthcheck:
       disable: true
