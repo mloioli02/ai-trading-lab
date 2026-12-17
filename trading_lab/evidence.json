@@ -1,0 +1,43 @@
+{
+  "decisions": {
+    "rejected": 128,
+    "inconclusive": 30
+  },
+  "calibration": [
+    {
+      "model": "L",
+      "horizon": 6,
+      "brier": 0.22049144685647604,
+      "ece": 0.03975297069757433
+    },
+    {
+      "model": "L",
+      "horizon": 24,
+      "brier": 0.24872130190322203,
+      "ece": 0.05685813759365823
+    },
+    {
+      "model": "H",
+      "horizon": 6,
+      "brier": 0.2203656298606542,
+      "ece": 0.038456402098368626
+    },
+    {
+      "model": "H",
+      "horizon": 24,
+      "brier": 0.24815987383229862,
+      "ece": 0.051271018995337404
+    }
+  ],
+  "issues": {
+    "period instability": 147,
+    "nonpositive expectancy or cost stress": 138,
+    "matched benchmark": 123,
+    "stranded": 9,
+    "multiplicity": 158,
+    "unstable inner selection": 64,
+    "insufficient closes": 30,
+    "no incremental value": 25
+  },
+  "qualified": []
+}

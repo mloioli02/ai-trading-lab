@@ -5,6 +5,7 @@ from collections import Counter
 from contextlib import closing
 from datetime import UTC, datetime, time
 from decimal import Decimal
+from pathlib import Path
 
 from .research import execution_study
 from .verification import check_execution_study
@@ -31,6 +32,13 @@ def benchmark_review(db, day, span, ideas):
     else:
         notes.append("No benchmark daily snapshot for this UTC day.")
     rows = list(db.execute("SELECT * FROM journal WHERE stamp>=? AND stamp<?", span))
+    fills = [r for r in rows if r["kind"] in ("buy","sell")]
+    fees = sum(Decimal(r["fee"] or 0) for r in fills)
+    notes.append(f"Benchmark paper trades · {len(fills)} fills · fees ${fees:.4f}")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='horizons'").fetchone():
+        stats = dict(db.execute("""SELECT COALESCE(status,'pending'),count(*) FROM horizons
+            WHERE anchor>=? AND anchor<? GROUP BY status""",span))
+        notes.append(f"Exit checks for decision cohort · {stats or 'no eligible decisions'}")
     failed = Counter(r["reason"] for r in rows if r["kind"] == "failed")
     rejected = [r for r in rows if r["kind"] in ("reject", "veto")]
     follow = [Decimal(r["after_30m"]) / Decimal(r["price"]) - 1 for r in rejected
@@ -67,6 +75,12 @@ def liquid_review(db, day, span, ideas):
     for market in sorted(books):
         rows = list(db.execute("""SELECT * FROM books WHERE market=? AND received>=? AND received<?
                                   ORDER BY stamp""", (market, *span)))
+        first,last = rows[0],rows[-1]
+        if len(rows)>1:
+            change = (last["bid"]+last["ask"])/(first["bid"]+first["ask"])-1
+            hold = last["bid"]*.999*.994/(first["ask"]*1.001*1.006)-1
+            notes.append(f"{market} · observed mid {change:+.2%} · hypothetical hold {hold:+.2%} "
+                         "· cash 0% (first to last book, costs included, size unverified)")
         study = execution_study(rows)
         if not check_execution_study(rows, study):
             notes.append(f"{market} · book quality or independent count mismatch")
@@ -76,6 +90,14 @@ def liquid_review(db, day, span, ideas):
         if blocked:
             ideas.append(f"Compare {market} spreads and sizes on a second venue. "
                          f"Constrained observations here totaled {blocked}. Keep the same limits.")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='venues'").fetchone():
+        for row in db.execute("""SELECT venue,count(*),count(problem),avg(latency_ms),avg(spread)
+                FROM venues WHERE received>=? AND received<? GROUP BY venue""",span):
+            spread = "unknown" if row[4] is None else f"{1e4*row[4]:.2f} bp"
+            notes.append(f"{row[0]} · {row[1]} requests · {row[2]} unavailable · "
+                         f"{row[3]:.0f} ms mean · spread {spread}")
+            if row[2]:
+                ideas.append(f"Review {row[2]} unavailable {row[0]} books before relying on depth.")
     for row in db.execute("SELECT * FROM daily WHERE day=?", (str(day),)):
         s = json.loads(row["state"])
         notes.append(f"{row['account']} · last marked ${s['equity']:.2f} ({s['equity']-s['opening']:+.2f}) "
@@ -98,6 +120,13 @@ def compose(db, benchmark, liquid, day):
                 lines += review(source, day, span, ideas)
         except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
             lines.append(f"{name} · data unavailable")
+    evidence = json.loads(Path(__file__).with_name("evidence.json").read_text())
+    lines.append(f"Historical Phase 6 · {evidence['decisions']} · {len(evidence['qualified'])} eligible for shadow")
+    lines.append("All 158 configurations missed adjusted significance. Generation closed. No new release requested.")
+    lines.append("Historical calibration error · " + " · ".join(
+        f"{v['model']} {v['horizon']}h {v['ece']:.1%}" for v in evidence["calibration"]))
+    lines.append("L = logistic, H = histogram boosting. Prospective calibration unknown.")
+    lines.append("Estimated monthly costs · hosting $4–6 if approved · free feeds and local AI $0")
     trials = list(db.execute("SELECT * FROM decisions ORDER BY decided DESC"))
     results = [json.loads(row["result"]) for row in trials]
     passed = sum(r["status"] == "accepted" for r in results)

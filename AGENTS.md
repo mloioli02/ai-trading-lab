@@ -14,3 +14,7 @@ This repository is a private research and simulation tool. All balances are virt
 ## Change discipline
 
 Keep datasets, approvals, logs, briefs, databases and secrets outside Git. Freeze data before inference. Do not interpolate missing quotes, assume fills, report a test as a profit guarantee, substitute market cap for liquidity, or inspect holdout results to optimize a rule. Record failed trials permanently. Never reset the registry for a second attempt. A new study needs genuinely unused data. Use UTC and USD. Run `python3 -m unittest discover -v` and check deployment scripts before publishing. Report unavailable services and unverified assumptions.
+
+## Phase 6 boundaries
+
+The newer evidence brief authorizes the isolated finite study in lab6. Keep the Phase 5 sealed studies intact. Heavy jobs run locally only. The knowledge importer checks structured citations. The archive and venue workers check provenance. The strategy and predictive workers read frozen specifications. Verification checks timing, costs and statistics. Decision and forecast files provide persistent memory. These are deterministic Python roles. No role can promote itself or change STOP, active configuration, risk limits or approval files. Only normalized checksums and compact research evidence approved for publication belong in reports. Do not publish raw datasets, operator briefs, private trials or credentials.

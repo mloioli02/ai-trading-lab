@@ -1,0 +1,831 @@
+{
+  "assets": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT"
+  ],
+  "benchmarks": [
+    "cash",
+    "hold",
+    "30-day daily trend",
+    "equal-weight for D",
+    "mean exposure matched"
+  ],
+  "code": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "archive.py": "20cae86707f13e77e048f867d608c9425f4a8de2f0a31cd54ee62cd96f2f6cc0",
+    "market.py": "77a15e26f0debb732601083d6e8a2d90ca4998b67621338a2e9c0083ace65187",
+    "plan.py": "20b4f9785b9e1de2afbac5115b25ec2f8fcc49963da2f14caabda9480a6fc772",
+    "replay.py": "5b146bf8fd0066fde94b73801eee8fdef4e6e05e4af166364c383cea002cbdc5",
+    "run.py": "13527e132b5b3c6155b6afb00df29316640eda49c7ee088f2d780a644c9294eb",
+    "stats.py": "7a8718a342e342800b6c56c791598bb7cb1668af84eeaef1dbb62668458ab0cf"
+  },
+  "commit": "821a99857070159babb6a7b071daff72c1f338a1",
+  "execution": "100 USDT initially. Long 8%, nonoverlap. Signal at t close, buy open t+2, exit open t+2+hold. Fees 10bp, half spread 2bp and slippage 5bp each way. Delay stress t+3. Orders >=5, <=0.005% lagged turnover divided by stress factor. Retry blocked exits. Never credit absent fills.",
+  "features": "Trailing completed bars only. Robust surprises subtract prior 168h median, divide by 1.4826 MAD. Undefined if zero. BTC finite normalized trailing 720h EMA. Empirical 24h vol terciles fit before embargo.",
+  "folds": [
+    [
+      2023,
+      8013,
+      8760,
+      17520
+    ],
+    [
+      2024,
+      16773,
+      17520,
+      26304
+    ],
+    [
+      2025,
+      25557,
+      26304,
+      35064
+    ]
+  ],
+  "gate": "Asset-specific. At least 50 closes, positive expectancy and total, two positive years, no year >75% of positive P&L, all stresses positive, no stranded exit, beat matched references after costs, adjusted p<=.05. ML must win inner selection in all folds and nonlinear adds >=50bp. No waiver. No automatic launch.",
+  "hypotheses": {
+    "A": [
+      "Trend persistence after volatility scaling",
+      [
+        "R01",
+        "R02",
+        "R04",
+        "R06"
+      ],
+      "Mean log return / root sum squared hourly returns for 6,24,168 h, clipped per leg to +/-3, epsilon 1e-12. Enter strictly above threshold. Size multiplier min(1, .03/24h realized vol)."
+    ],
+    "B": [
+      "Aggressive buying may confirm a costly breakout",
+      [
+        "R09",
+        "R10",
+        "R14"
+      ],
+      "Close above prior maximum high, quote volume surprise strictly above threshold, 2*taker quote/quote-1 positive."
+    ],
+    "C": [
+      "Transient losses may reverse outside falling and extreme markets",
+      [
+        "R05",
+        "R07",
+        "R08"
+      ],
+      "Hourly log return surprise at or below threshold, nonnegative 24h return, realized 24h sigma below expanding training quantile."
+    ],
+    "D": [
+      "Relative and absolute trend agreement",
+      [
+        "R03",
+        "R04"
+      ],
+      "At 00 UTC rank last completed 168h volatility-scaled returns. Buy top with positive 168h and nonnegative 24h trend. Variant also requires unanimous positive weekly direction."
+    ]
+  },
+  "inference": "Daily excess vs cash and exposure-matched passive and trend. Worst one-sided 14-day circular block bootstrap p (9999 draws). Holm familywise .05 across 158 slots. DSR and 8-slice CSCV PBO diagnostics.",
+  "inputs": {
+    "BTCUSDT": "e87c5491d276a5dfd7e02d13ae3115d2e0ec69d5013b50de14c9c9f61011f793",
+    "ETHUSDT": "ddc1640094fcddf1d27974f2b87db8f512927a994a762b4862b2a178c4d4d6b6",
+    "SOLUSDT": "75a76e8eee70e88cb5d0ccc8b2d1b689bf69ae89c311cee7be0e1f5d65d8f38b"
+  },
+  "model": "1/6/24/168h log returns, 24h vol, range, EMA distance, volume/trade surprises, TI, weekly relative trend, BTC EMA. Net delayed open return > 10bp. Two inner expanding folds. Platt calibration. Conditional EV above two block-adjusted SE with >=30 nonoverlapping-equivalent cases per class. No book backfill.",
+  "registered": "2026-12-17T02:43:11.353454+00:00",
+  "scenarios": {
+    "base": [
+      1,
+      2
+    ],
+    "delay": [
+      1,
+      3
+    ],
+    "double": [
+      2,
+      2
+    ],
+    "quad": [
+      4,
+      2
+    ]
+  },
+  "trials": [
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT001",
+      "symbol": "BTCUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT002",
+      "symbol": "BTCUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT003",
+      "symbol": "BTCUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT004",
+      "symbol": "BTCUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT005",
+      "symbol": "BTCUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT006",
+      "symbol": "BTCUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT007",
+      "lookback": 24,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT008",
+      "lookback": 24,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT009",
+      "lookback": 24,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT010",
+      "lookback": 24,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT011",
+      "lookback": 72,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT012",
+      "lookback": 72,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT013",
+      "lookback": 72,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT014",
+      "lookback": 72,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT015",
+      "lookback": 168,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT016",
+      "lookback": 168,
+      "symbol": "BTCUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT017",
+      "lookback": 168,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT018",
+      "lookback": 168,
+      "symbol": "BTCUSDT",
+      "threshold": 2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT019",
+      "symbol": "BTCUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT020",
+      "symbol": "BTCUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT021",
+      "symbol": "BTCUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT022",
+      "symbol": "BTCUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT023",
+      "symbol": "BTCUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT024",
+      "symbol": "BTCUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT025",
+      "symbol": "BTCUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT026",
+      "symbol": "BTCUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT027",
+      "symbol": "BTCUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT028",
+      "symbol": "BTCUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT029",
+      "symbol": "BTCUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT030",
+      "symbol": "BTCUSDT",
+      "threshold": -3.0
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT031",
+      "symbol": "ETHUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT032",
+      "symbol": "ETHUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT033",
+      "symbol": "ETHUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT034",
+      "symbol": "ETHUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT035",
+      "symbol": "ETHUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT036",
+      "symbol": "ETHUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT037",
+      "lookback": 24,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT038",
+      "lookback": 24,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT039",
+      "lookback": 24,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT040",
+      "lookback": 24,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT041",
+      "lookback": 72,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT042",
+      "lookback": 72,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT043",
+      "lookback": 72,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT044",
+      "lookback": 72,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT045",
+      "lookback": 168,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT046",
+      "lookback": 168,
+      "symbol": "ETHUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT047",
+      "lookback": 168,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT048",
+      "lookback": 168,
+      "symbol": "ETHUSDT",
+      "threshold": 2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT049",
+      "symbol": "ETHUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT050",
+      "symbol": "ETHUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT051",
+      "symbol": "ETHUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT052",
+      "symbol": "ETHUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT053",
+      "symbol": "ETHUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT054",
+      "symbol": "ETHUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT055",
+      "symbol": "ETHUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT056",
+      "symbol": "ETHUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT057",
+      "symbol": "ETHUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT058",
+      "symbol": "ETHUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT059",
+      "symbol": "ETHUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT060",
+      "symbol": "ETHUSDT",
+      "threshold": -3.0
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT061",
+      "symbol": "SOLUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT062",
+      "symbol": "SOLUSDT",
+      "threshold": 0.25
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT063",
+      "symbol": "SOLUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT064",
+      "symbol": "SOLUSDT",
+      "threshold": 0.5
+    },
+    {
+      "family": "A",
+      "hold": 6,
+      "id": "DT065",
+      "symbol": "SOLUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "A",
+      "hold": 24,
+      "id": "DT066",
+      "symbol": "SOLUSDT",
+      "threshold": 0.75
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT067",
+      "lookback": 24,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT068",
+      "lookback": 24,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT069",
+      "lookback": 24,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT070",
+      "lookback": 24,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT071",
+      "lookback": 72,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT072",
+      "lookback": 72,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT073",
+      "lookback": 72,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT074",
+      "lookback": 72,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT075",
+      "lookback": 168,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT076",
+      "lookback": 168,
+      "symbol": "SOLUSDT",
+      "threshold": 1.5
+    },
+    {
+      "family": "B",
+      "hold": 6,
+      "id": "DT077",
+      "lookback": 168,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "family": "B",
+      "hold": 24,
+      "id": "DT078",
+      "lookback": 168,
+      "symbol": "SOLUSDT",
+      "threshold": 2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT079",
+      "symbol": "SOLUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT080",
+      "symbol": "SOLUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT081",
+      "symbol": "SOLUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT082",
+      "symbol": "SOLUSDT",
+      "threshold": -2.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT083",
+      "symbol": "SOLUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT084",
+      "symbol": "SOLUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT085",
+      "symbol": "SOLUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT086",
+      "symbol": "SOLUSDT",
+      "threshold": -2.5
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 4,
+      "id": "DT087",
+      "symbol": "SOLUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.9,
+      "family": "C",
+      "hold": 12,
+      "id": "DT088",
+      "symbol": "SOLUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 4,
+      "id": "DT089",
+      "symbol": "SOLUSDT",
+      "threshold": -3.0
+    },
+    {
+      "cutoff": 0.95,
+      "family": "C",
+      "hold": 12,
+      "id": "DT090",
+      "symbol": "SOLUSDT",
+      "threshold": -3.0
+    },
+    {
+      "family": "D",
+      "hold": 24,
+      "id": "DT091",
+      "symbol": "equal",
+      "unanimous": false
+    },
+    {
+      "family": "D",
+      "hold": 24,
+      "id": "DT092",
+      "symbol": "equal",
+      "unanimous": true
+    }
+  ],
+  "venue": "Binance spot USDT",
+  "version": 1
+}
