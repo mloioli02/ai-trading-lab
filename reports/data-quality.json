@@ -1,0 +1,32 @@
+{
+  "BTCUSDT": {
+    "missing": [
+      1679659200,
+      1679662800
+    ],
+    "rows": 35062,
+    "sha256": "e87c5491d276a5dfd7e02d13ae3115d2e0ec69d5013b50de14c9c9f61011f793",
+    "zero_volume": 0,
+    "verified_months": 48
+  },
+  "ETHUSDT": {
+    "missing": [
+      1679659200,
+      1679662800
+    ],
+    "rows": 35062,
+    "sha256": "ddc1640094fcddf1d27974f2b87db8f512927a994a762b4862b2a178c4d4d6b6",
+    "zero_volume": 0,
+    "verified_months": 48
+  },
+  "SOLUSDT": {
+    "missing": [
+      1679659200,
+      1679662800
+    ],
+    "rows": 35062,
+    "sha256": "75a76e8eee70e88cb5d0ccc8b2d1b689bf69ae89c311cee7be0e1f5d65d8f38b",
+    "zero_volume": 0,
+    "verified_months": 48
+  }
+}
