@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .research import execution_study
+from .shadow import review as milestone
 from .verification import check_execution_study
 
 
@@ -51,6 +52,17 @@ def benchmark_review(db, day, span, ideas):
     notes.append(f"Failed fills {sum(failed.values())} · rejections {len(rejected)} · "
                  f"observed 30m follow-ups {len(follow)} ({sum(x > 0 for x in follow)} positive before costs)")
     notes.append(f"Risk exits {dict(risk)} · blocked polls {stops} · losing closes {dict(lost)}")
+    prior = (span[0]-86400, span[0])
+    previous = db.execute("""SELECT count(*), sum(kind='failed'), avg(CASE WHEN kind='sell'
+        THEN CAST(pnl AS REAL) END) FROM journal WHERE stamp>=? AND stamp<?""", prior).fetchone()
+    closes = [float(r["pnl"]) for r in fills if r["kind"]=="sell" and r["pnl"] is not None]
+    if previous[0]:
+        notes.append(f"Prior UTC day · {previous[1]} failed fills")
+        if closes and previous[2] is not None:
+            avg = sum(closes)/len(closes)
+            notes.append(f"Mean close P&L across benchmarks · ${avg:.4f} vs prior ${previous[2]:.4f}")
+            if avg < previous[2]:
+                ideas.append(f"Review the drop in mean P&L over {len(closes)} closes. Separate it by strategy.")
     if failed:
         reason, count = failed.most_common(1)[0]
         ideas.append(f"Replay {count} failed attempts ({reason}) under doubled latency and reduced depth.")
@@ -91,13 +103,33 @@ def liquid_review(db, day, span, ideas):
             ideas.append(f"Compare {market} spreads and sizes on a second venue. "
                          f"Constrained observations here totaled {blocked}. Keep the same limits.")
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='venues'").fetchone():
-        for row in db.execute("""SELECT venue,count(*),count(problem),avg(latency_ms),avg(spread)
+        for row in db.execute("""SELECT venue,count(*),count(problem),avg(latency_ms),avg(CASE WHEN problem IS NULL THEN spread END)
                 FROM venues WHERE received>=? AND received<? GROUP BY venue""",span):
             spread = "unknown" if row[4] is None else f"{1e4*row[4]:.2f} bp"
             notes.append(f"{row[0]} · {row[1]} requests · {row[2]} unavailable · "
                          f"{row[3]:.0f} ms mean · spread {spread}")
             if row[2]:
                 ideas.append(f"Review {row[2]} unavailable {row[0]} books before relying on depth.")
+        changes = db.execute("""SELECT venue, market, received>=? AS today, avg(spread),
+               avg(bid*bid_size), avg(imbalance), count(*) FROM venues
+               WHERE received>=? AND received<? AND problem IS NULL
+               GROUP BY venue,market,today""", (span[0],span[0]-86400,span[1]))
+        stats = {(r[0],r[1],r[2]):r[3:] for r in changes}
+        for (venue,market,today), (spread,depth,bi,n) in stats.items():
+            prev = stats.get((venue,market,0))
+            if not today or not prev or min(n,prev[3])<30:
+                continue
+            notes.append(f"{venue} {market} vs prior day · spread {(spread-prev[0])*1e4:+.2f} bp "
+                         f"· mean bid depth {depth/prev[1]-1:+.1%} · mean imbalance {bi-prev[2]:+.3f}")
+            if depth < .5*prev[1] or spread > 2*prev[0]:
+                ideas.append(f"Inspect {venue} {market} execution change over {n} books. "
+                             "Depth halved or spread doubled versus yesterday.")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='shadows'").fetchone():
+        for trial,started,raw in db.execute("SELECT trial,started,state FROM shadows"):
+            s = json.loads(raw)
+            if s["last"] and s["last"]<span[1] and started<span[1]:
+                status = milestone(s["last"]-started, s["closes"])
+                notes.append(f"Shadow {trial} · last mark ${s['equity']:.2f} · {s['closes']} closes · {status}")
     for row in db.execute("SELECT * FROM daily WHERE day=?", (str(day),)):
         s = json.loads(row["state"])
         notes.append(f"{row['account']} · last marked ${s['equity']:.2f} ({s['equity']-s['opening']:+.2f}) "
@@ -122,7 +154,9 @@ def compose(db, benchmark, liquid, day):
             lines.append(f"{name} · data unavailable")
     evidence = json.loads(Path(__file__).with_name("evidence.json").read_text())
     lines.append(f"Historical Phase 6 · {evidence['decisions']} · {len(evidence['qualified'])} eligible for shadow")
-    lines.append("All 158 configurations missed adjusted significance. Generation closed. No new release requested.")
+    lines.append(f"{evidence['issues']['multiplicity']} missed adjusted significance. "
+                 f"{evidence['issues']['nonpositive expectancy or cost stress']} failed expectancy or cost stress. "
+                 "Generation closed. No new release requested.")
     lines.append("Historical calibration error · " + " · ".join(
         f"{v['model']} {v['horizon']}h {v['ece']:.1%}" for v in evidence["calibration"]))
     lines.append("L = logistic, H = histogram boosting. Prospective calibration unknown.")
@@ -130,7 +164,7 @@ def compose(db, benchmark, liquid, day):
     trials = list(db.execute("SELECT * FROM decisions ORDER BY decided DESC"))
     results = [json.loads(row["result"]) for row in trials]
     passed = sum(r["status"] == "accepted" for r in results)
-    lines.append(f"Research to date · {len(results)} decisions · {passed} accepted for review · "
+    lines.append(f"Phase 5 registry · Research to date · {len(results)} decisions · {passed} accepted for review · "
                  f"{len(results)-passed} rejected")
     reasons = Counter(reason for r in results for reason in r["reasons"])
     if reasons:

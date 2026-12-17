@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
 
-from . import venues
+from . import venues, shadow
 from .datasets import CRYPTO, DAY, canonical, digest, fetch_days
 from .live import retry_delay
 from .probe import BASE
@@ -164,6 +164,8 @@ def poll(db, controls, cache, fetch=read_json):
                     log(db, market, None, "risk", "operator stop or unavailable controls")
                 fresh = db.execute("INSERT OR IGNORE INTO books VALUES(?,?,?,?,?,?,?)",
                                    (market, *tick)).rowcount
+                if fresh:
+                    shadow.observe(db, controls, market, tick)
                 if fresh and record and not stopped(controls):
                     advance(db, controls, record, tick, signal)
         except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:

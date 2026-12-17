@@ -4,6 +4,12 @@ Compare three independent paper accounts on live public observations or historic
 
 Historical replay runs offline. The continuous runner and collector make read-only public HTTPS requests. The lab has no wallet, trading credentials, exchange client, live order route, or data generator. No results establish future profitability.
 
+## Phase 6 · Evidence and continuous paper observation
+
+**NO STRATEGY QUALIFIED.** Of 158 registered historical trials, 128 were rejected and 30 were inconclusive. The three original portfolios remain unchanged. No shadow account was opened. The cloud services collect public market data, simulate the original experiment and prepare reports. The separate Mac workflow handles historical research.
+
+[Start here and reproduce the study](docs/phase6.md) · [Private cloud setup](docs/cloud.md) · [Historical results and calibration](reports/historical.md) · [Registry](reports/registry.csv) · [Knowledge base](docs/literature.json) · [Field observations](reports/field.md)
+
 ## Phase 5 · autonomous research desk
 
 On macOS or Linux with Python 3.11+ run a private liquid-market sample and research cycle from this checkout.
@@ -14,7 +20,7 @@ python3 -m trading_lab.liquid --once && python3 -m trading_lab.desk
 
 This uses free public data for BTC, ETH and SOL. It keeps the original benchmark database separate. The first study rejected all six candidates. New liquid accounts require a validated version and explicit operator approval. The three original simulations still run independently.
 
-[Research guide and costs](docs/desk.md) · [Coverage and validation findings](docs/phase5-results.md) · [Agent rules](AGENTS.md) · [Upgrade a Phase 4 server](docs/cloud.md#upgrade-from-phase-4)
+[Research guide and costs](docs/desk.md) · [Coverage and validation findings](docs/phase5-results.md) · [Agent rules](AGENTS.md) · [Upgrade a Phase 4 server](docs/cloud.md#upgrade-from-phase-4-or-5)
 
 ## Run continuously in the cloud
 

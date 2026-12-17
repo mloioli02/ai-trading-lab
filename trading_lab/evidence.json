@@ -29,6 +29,12 @@
       "ece": 0.051271018995337404
     }
   ],
+  "rule_regimes": {
+    "bull": -0.007418637909978677,
+    "bear": -0.029156742406063176,
+    "low": -0.014780002851348055,
+    "high": -0.004707645118240994
+  },
   "issues": {
     "period instability": 147,
     "nonpositive expectancy or cost stress": 138,

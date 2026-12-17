@@ -34,6 +34,7 @@ def export(directory):
             lines.append(f"|{market}|{year}|{net:.2%}|{path[-1]-1:.2%}|{failed}|")
     summary,counts = [],Counter()
     all_trials = []
+    rule_regimes = {}
     for name in ("rules","models"):
         folder = ROOT/(name+"-v1")
         data, manifest, diagnostic = [read(folder/(p+".json")) for p in ("results","manifest","diagnostics")]
@@ -70,6 +71,8 @@ def export(directory):
             vals = [v for t in trials for k,v in t["regimes"].items() if state in k.split(" ")[-1].split("/")]
             n = sum(v[0] for v in vals)
             if n:
+                if name == "rules" and state in ("bull", "bear", "low", "high"):
+                    rule_regimes[state] = sum(v[1] for v in vals)/n
                 lines.append(f"- {state} · {sum(v[1] for v in vals)/n:.4f} over {n} trial exits")
         lines.append("")
         if name=="models":
@@ -107,11 +110,12 @@ def export(directory):
     fields = "n net on_deployed exposure expectancy sharpe sortino drawdown calmar profit_factor turnover win_rate avg_win avg_loss p holm dsr".split()
     with (directory/"registry.csv").open("w",newline="") as f:
         w = csv.writer(f,lineterminator="\n")
-        w.writerow(["id","decision",*fields,"ci_low","ci_high"])
+        w.writerow(["id","decision",*fields,"ci_low","ci_high","family","asset","hours","reasons"])
         for t in all_trials:
             values = [t[k] for k in fields]+t["daily_mean_ci"]
-            w.writerow([t["spec"]["id"],t["decision"],*["" if v is None else f"{v:.6g}" for v in values]])
-    return dict(decisions=dict(counts),calibration=summary,
+            w.writerow([t["spec"]["id"],t["decision"],*["" if v is None else f"{v:.6g}" for v in values],
+                        t["spec"]["family"], t["spec"]["symbol"], t["spec"]["hold"], " | ".join(t["reasons"])])
+    return dict(decisions=dict(counts),calibration=summary,rule_regimes=rule_regimes,
         issues=dict(Counter(r for t in all_trials for r in t["reasons"])),
         qualified=[t["spec"]["id"] for t in all_trials if t["decision"]=="shadow eligible"])
 

@@ -16,6 +16,11 @@ select{background:#fff;border:1px solid #b8c9c6;padding:6px 10px;border-radius:6
 <section class="health"><h2>System &amp; market data</h2><dl id="health"></dl><div class="note" id="warning"></div></section></div>
 <section class="summary"><div class="row"><h2>Daily performance</h2><label>UTC day &nbsp;<select id="day"></select></label></div>
 <div class="scroll" id="summary"></div><p class="sub" id="coverage"></p></section>
+<section class="summary"><div class="row"><h2>Historical research · Binance</h2>
+<small>2023–25 forward evaluation · closed</small></div>
+<p id="registry" class="sub"></p><div class="scroll" id="calibration"></div>
+<p class="sub" id="regimes"></p><p class="sub" id="shadow"></p>
+<p class="sub" id="costs"></p></section>
 <section class="summary" id="desk" hidden><h2>Daily research brief</h2>
 <p id="brief" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin-top:12px"></p></section>
 <section><nav id="tabs" aria-label="Activity"></nav><div id="activity" class="scroll"></div><p id="detail" class="sub"></p></section>
@@ -93,6 +98,12 @@ function render(){
  const stale=data.positions.filter(p=>p.stale).length;
  el('warning').textContent=[...h.alerts,stale?stale+' stale position marks.':'',h.backlog?'Launch backlog.':'',cycle.errors?cycle.errors+' feed issues in last cycle.':'',paused?'Waiting for provider cooldown.':''].filter(Boolean).join(' ');
  el('rules').textContent=r.allocation?'Entry cap '+pct(r.allocation)+' · Stop '+pct(r.stop)+' · Trail '+pct(r.trail)+' · Memory '+(r.memory?'on':'off'):'';
+ const study=data.research,c=data.execution;
+ el('registry').textContent=study.decisions.rejected+' rejected · '+study.decisions.inconclusive+' inconclusive · '+study.qualified.length+' qualified. '+study.issues.multiplicity+' missed adjusted significance against cash, passive hold or trend.';
+ el('calibration').innerHTML='<table><tr><th>Forecast</th><th>Horizon</th><th>Brier score</th><th>Calibration error</th></tr>'+study.calibration.map(v=>'<tr><td>'+(v.model==='L'?'Logistic':'Histogram boosting')+'</td><td>'+Number(v.horizon)+'h</td><td>'+Number(v.brier).toFixed(4)+'</td><td>'+pct(v.ece)+'</td></tr>').join('')+'</table>';
+ el('regimes').textContent='Mean historical rule P&L per close in USDT across overlapping trials · '+Object.entries(study.rule_regimes).map(([k,v])=>k+' '+Number(v).toFixed(4)).join(' · ');
+ el('shadow').textContent=study.qualified.length?'Check the daily brief for sealed shadow accounts.':'No shadow portfolios. Prospective calibration is unknown. Initial review requires 60 days and 50 closes.';
+ el('costs').textContent='Pump.fun simulation per fill · '+pct(c.fee)+' + $'+Number(c.fixed).toFixed(4)+' fee · '+pct(c.slip)+' slippage plus size impact. Estimated hosting $4–6/month if approved. Data and hosted AI $0.';
  el('desk').hidden=!data.brief;
  el('brief').textContent=data.brief||'';
  graph();activity();daily();

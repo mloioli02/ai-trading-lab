@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .access import Access
+from .shadow import evidence
 from .reporting import daily_rows, refresh_stats, stored_rules, system_health, valuation
 from .portfolio import NAMES, equity, get, portfolios
 
@@ -20,6 +21,9 @@ def report(db, now):
     data = {"accounts": [], "positions": [], "orders": []}
     states = portfolios(db)
     rules = stored_rules(db)
+    data["research"] = evidence()
+    data["execution"] = dict(fee=float(rules.fee), fixed=float(rules.fixed),
+                             slip=float(rules.slippage))
     data["daily"] = daily_rows(db)
     for name in NAMES:
         state = states[name]

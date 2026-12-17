@@ -31,3 +31,50 @@ Coinbase and Kraken public top-of-book observations are keyed by venue with late
 [Structured literature](literature.json) contains all 21 supplied references in DOI order. Metadata was checked against Crossref and findings against available abstracts or extracts. No full-text replication or automated web monitoring is claimed. Exact sample bounds, costs and unverified estimates remain explicit unknowns. Run `python3 -m lab6.knowledge` to build the private citation-to-trial index. To add reviewed material pass `--import-file new.json` containing an array in the same schema, with unique IDs. Inputs are data only. Trade and decision journals, cohort observations, book quality, immutable predictions and failed hypothesis records supply empirical memory. Prediction files contain decision index, calibrated probability, estimated EV, approximate SE, selection flag and subsequently observed net target.
 
 [Historical report](../reports/historical.md) · [Full registry](../reports/registry.csv) · [Deterministic manifest](../reports/rules-manifest.json) · [Model manifest](../reports/models-manifest.json). All 158 trials missed statistical qualification. No automatic retraining or new search is scheduled. The research desk continues gathering evidence and proposing at most three improvements nightly. A new generation requires new evidence and a new preregistered protocol. The current negative result never becomes a release.
+
+## G · Shadow safety and operation
+
+Run the following from the repository root. [Private cloud setup and recovery](cloud.md) installs the three services. [Prospective sample](../reports/field.md) covers liquidity and data limitations. Keep all historical work on your computer.
+
+### Reproduce historical research on a Mac
+
+Use Python 3.13, Git and an empty, disposable clone. The download needs public Binance archive access. The commands below register a reproduction with new timestamps and the current Git commit. It is never additional independent evidence. Historical releases remain in reports on the published branch. Do not erase existing results, edit the grid, or retry failed studies for a better result.
+
+```bash
+git clone --single-branch --branch codex/phase-6 https://github.com/mloioli02/ai-trading-lab.git ai-lab-reproduction
+cd ai-lab-reproduction
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-research.txt
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python -m lab6.archive && python -m lab6.run rules && python -m lab6.run models && python -m lab6.report
+python -m lab6.knowledge
+python -m unittest discover -v
+python -m unittest discover -s checks -v
+```
+
+The command writes private data under runs/phase6, and rebuilds the compact reports inside this disposable clone. It needs one successful run of each generation, in order. Check the normalized hashes against the original quality summary. Compare results in reports/registry.csv. For exact code provenance, see the two manifest commits. Three additional integration tests require the private Phase 5 history and books. With those available, use `LAB_TEST_RUNS=/absolute/path/to/runs python -m unittest tests.verify_private -v`.
+
+### Shadow gate
+
+```bash
+python3 -m trading_lab.shadow --start
+```
+
+The expected result is **NO STRATEGY QUALIFIED.** No account is created. The cloud equivalent is `sudo docker compose exec liquid python -m trading_lab.shadow --start --db /liquid/paper.sqlite3`. The ledger is isolated in its own tables within the backed-up liquid database. Only candidates in both the reviewed code release list and qualification record can enroll. A future release needs a new identifier, verified manifest, commit, features, parameters, weights or fixed schedule, reviewed same-venue signal adapter and pinned execution and risk code. There is no adapter for any failed trial. The initial infrastructure supports one Coinbase USD market per account, delayed fills and retries, 60 bp taker and 10 bp modeled slippage per side, $5 minimum proxy and the hard risk wall. No Kraken or Binance book substitution. The minimum review periods are 60 elapsed days and 50 closes, then 90 days and 100 closes. Neither milestone can promote a portfolio.
+
+### Monitoring and daily brief
+
+The desk writes the prior UTC day at 00:05 with catch-up after interruptions. In the server checkout run `sudo cat desk-state/briefs/latest.txt`. For a local current-day preview with the default local database paths, run the following.
+
+```bash
+python3 -m trading_lab.desk --reports-only
+```
+
+For field analysis on a Mac with the research environment active, pass a new output path each time. Use databases from a consistent snapshot. This diagnostic is descriptive only.
+
+```bash
+python -m lab6.field snapshots/SET_NAME/state/live.sqlite3 snapshots/SET_NAME/liquid-state/paper.sqlite3 runs/phase6/field/SET_NAME
+```
+
+Review changes in data availability, spreads, top bid depth, book imbalance, failed fills and realized results. The desk compares adjacent UTC days when data support it. No prior day means no drift comparison. Historical regimes are fixed summaries. Live probability calibration, regime-conditioned prospective P&L and champion degradation remain unknown with zero qualified candidates. The sealed studies stay closed. Proposals require review and a separately registered test on new evidence. There is no automatic strategy search, internet literature crawler, hosted AI bill or automatic promotion.
