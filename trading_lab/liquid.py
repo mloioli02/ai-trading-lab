@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
 
+from . import venues
 from .datasets import CRYPTO, DAY, canonical, digest, fetch_days
 from .live import retry_delay
 from .probe import BASE
@@ -31,6 +32,7 @@ def connect(path):
         CREATE INDEX IF NOT EXISTS log_time ON log(stamp);
         CREATE TABLE IF NOT EXISTS cooldown(id INTEGER PRIMARY KEY, until REAL, failures INTEGER);
     """)
+    venues.schema(db)
     return db
 
 
@@ -137,6 +139,7 @@ def poll(db, controls, cache, fetch=read_json):
     if cooldown and time.time() < cooldown["until"]:
         return
     for market in CRYPTO:
+        query = None
         try:
             today = datetime.now(UTC).date()
             record = release(controls, market)
@@ -149,8 +152,11 @@ def poll(db, controls, cache, fetch=read_json):
                     cache[key] = rule["direction"] * (bars[-1].close / bars[0].close - 1) > 0
                     time.sleep(.5)
                 signal = cache[key]
+            query = time.time()
             data = fetch(BASE + market + "/book?level=1")
             tick = book(data, time.time())
+            venues.capture(db,"coinbase",market,query,tick)
+            query = None
             if datetime.fromtimestamp(tick[1], UTC).date() != today:
                 raise ValueError("UTC rollover")
             with db:
@@ -161,6 +167,8 @@ def poll(db, controls, cache, fetch=read_json):
                 if fresh and record and not stopped(controls):
                     advance(db, controls, record, tick, signal)
         except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:
+            if query is not None:
+                venues.capture(db,"coinbase",market,query,problem=str(exc)[:120])
             with db:
                 log(db, market, None, "unavailable", str(exc)[:180])
                 if isinstance(exc, (OSError, HTTPException)):
@@ -187,6 +195,7 @@ def main():
             if os.getenv("LAB_PULSE"):
                 Path(os.environ["LAB_PULSE"]).touch()
             poll(db, args.controls, cache)
+            venues.monitor(db, read_json)
             if args.once:
                 return
             time.sleep(60)

@@ -83,7 +83,8 @@ def connect(path: Path):
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
-    db.executescript(SCHEMA)
+    from .survival import SCHEMA as COHORT_SCHEMA
+    db.executescript(SCHEMA + COHORT_SCHEMA)
     with db:
         for name in NAMES:
             db.execute("INSERT OR IGNORE INTO portfolios VALUES (?,?)", (name, dump({

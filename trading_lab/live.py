@@ -15,6 +15,7 @@ from threading import Thread
 from urllib.error import HTTPError
 
 from .__main__ import decimal_arg
+from . import survival
 from .wall import stopped
 from .feeds import Batch, GECKO, supplement
 from .history import enrich, parse_time
@@ -102,6 +103,7 @@ def discover(db, fetch):
         count = 0
         for mint, item in page["launches"].items():
             born = parse_time(item["launched_at"]).timestamp()
+            db.execute("INSERT OR IGNORE INTO considered VALUES(?,?,?,?)",(mint,born,stamp,dump(item)))
             cap = item.get("market_cap_usd_at_scan")
             count += db.execute("""INSERT OR IGNORE INTO launches(mint,born,record,cap)
                      VALUES (?,?,?,?)""", (mint, born, dump(item), float(cap) if cap else None)).rowcount
@@ -142,7 +144,7 @@ def watchlist(db, now, limit):
     return selected
 
 
-def sample(db, fetch, mint, screen, rules, batch=None):
+def sample(db, fetch, mint, screen, rules, batch=None, *, observe_only=False):
     row = db.execute("SELECT record FROM launches WHERE mint=?", (mint,)).fetchone()
     launch = json.loads(row[0])
     alternate = False
@@ -180,8 +182,16 @@ def sample(db, fetch, mint, screen, rules, batch=None):
     bar = enrich(data, received, D(data["close"]))
     if "depth_source" in data:
         bar.features["depth_source"] = data["depth_source"]
+    if pair:
+        flows = (pair.get("txns") or {}).get("m5") or {}
+        if all(type(flows.get(k)) is int and flows[k]>=0 for k in ("buys","sells")):
+            bar.features.update(buys_5m=flows["buys"], sells_5m=flows["sells"],
+                                trades_5m=flows["buys"]+flows["sells"])
+    if observe_only:
+        return bar
     if not observe(db, bar, rules):
         raise ValueError("repeated or older last trade")
+    return bar
 
 
 def cycle(db, fetch, rules, limit):
@@ -206,18 +216,27 @@ def cycle(db, fetch, rules, limit):
     batch = Batch(fetch, selected, lambda source, exc: incident(db, source, exc))
     accepted = 0
     for mint in selected:
-        error = None
+        error, bar, outage = None, None, False
         try:
-            sample(db, fetch, mint, screen, rules, batch)
+            bar = sample(db, fetch, mint, screen, rules, batch)
             accepted += 1
         except FEED_ERRORS as exc:
+            outage = isinstance(exc,(OSError,HTTPException,Backoff))
             error = str(exc)[:240]
             incident(db, mint, error)
             if not stopped():
                 unavailable_exit(db, mint, time.time(), error)
+        survival.note(db,mint,time.time(),bar,rules,error,outage)
         with db:
             db.execute("UPDATE launches SET polled=?,last_error=? WHERE mint=?", (time.time(), error, mint))
             put(db, "heartbeat", time.time())
+    for mint in survival.due(db,time.time(),selected):
+        try:
+            bar = sample(db,fetch,mint,screen,rules,observe_only=True)
+        except FEED_ERRORS as exc:
+            survival.note(db,mint,time.time(),None,rules,str(exc)[:240],isinstance(exc,(OSError,HTTPException,Backoff)))
+        else:
+            survival.note(db,mint,time.time(),bar,rules)
     errors = db.execute("SELECT count(*) FROM incidents WHERE stamp>=?", (started,)).fetchone()[0]
     summary = {"accepted": accepted, "attempts": len(selected), "errors": errors,
                "completed": time.time(), "seen": get(db, "seen", 0)}
