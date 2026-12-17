@@ -184,6 +184,8 @@ def main():
     cache = {}
     with closing(connect(args.db)) as db:
         while True:
+            if os.getenv("LAB_PULSE"):
+                Path(os.environ["LAB_PULSE"]).touch()
             poll(db, args.controls, cache)
             if args.once:
                 return

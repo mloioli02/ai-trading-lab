@@ -60,6 +60,8 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         last = None
         while True:
+            if os.getenv("LAB_PULSE"):
+                Path(os.environ["LAB_PULSE"]).touch()
             now = datetime.now(UTC)
             due = (now - timedelta(minutes=5)).date()
             if last is None or last < due:

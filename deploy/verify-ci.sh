@@ -18,7 +18,10 @@ sudo chown 10001:10001 .secrets/dashboard
 docker compose config --quiet
 docker compose build
 docker compose up -d --wait --wait-timeout 180
-sleep 20
+for n in 1 2 3; do
+    sleep 8
+    docker stats --no-stream $(docker compose ps -q)
+done
 docker stats --no-stream $(docker compose ps -q)
 sudo du -sk state liquid-state desk-state
 docker system df

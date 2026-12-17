@@ -40,8 +40,14 @@ services:
   liquid:
     build: .
     command: ["python", "-m", "trading_lab.liquid", "--db", "/liquid/paper.sqlite3", "--controls", "/controls"]
+    environment:
+      LAB_PULSE: /liquid/heartbeat
     healthcheck:
-      disable: true
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat(os.environ['LAB_PULSE']).st_mtime>300)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
     user: "10001:10001"
     read_only: true
@@ -58,8 +64,14 @@ services:
     build: .
     command: ["python", "-m", "trading_lab.desk", "--daemon", "--reports-only", "--root", "/desk",
               "--benchmark", "/benchmarks/live.sqlite3", "--liquid", "/observations/paper.sqlite3"]
+    environment:
+      LAB_PULSE: /desk/heartbeat
     healthcheck:
-      disable: true
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat(os.environ['LAB_PULSE']).st_mtime>300)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
     user: "10001:10001"
     read_only: true
